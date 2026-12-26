@@ -1,0 +1,130 @@
+package net.vowless.mocapfigura.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+import net.vowless.mocapfigura.network.ActorAvatarPayload;
+import net.vowless.mocapfigura.network.ActorPingPayload;
+import net.vowless.mocapfigura.network.PingPayload;
+import org.figuramc.figura.avatar.Avatar;
+import org.figuramc.figura.avatar.AvatarManager;
+import org.figuramc.figura.backend2.NetworkStuff;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayDeque;
+import java.util.Map;
+import java.util.Queue;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
+
+/** Client side: loads avatars of players for actors. Only used if Figura is installed. */
+public class ActorAvatars
+{
+	private static final int REMOVE_AFTER = 100;
+	private static final int MAX_WAITING_PINGS = 256;
+	private static final Map<UUID, Actor> ACTORS = new ConcurrentHashMap<>();
+	private static BooleanSupplier canSendPings = () -> false;
+
+	/** @param canSendPingsSupplier checks if the server knows the packet with pings */
+	public static void init(BooleanSupplier canSendPingsSupplier)
+	{
+		canSendPings = canSendPingsSupplier;
+	}
+
+	public static @Nullable UUID getPlayer(UUID actorId)
+	{
+		Actor actor = ACTORS.get(actorId);
+		return actor != null ? actor.player : null;
+	}
+
+	public static void onAvatar(ActorAvatarPayload payload)
+	{
+		UUID player = payload.player().orElse(null);
+		if (player == null)
+		{
+			if (ACTORS.remove(payload.actor()) != null) { AvatarManager.clearAvatars(payload.actor()); }
+			return;
+		}
+
+		Actor actor = ACTORS.get(payload.actor());
+		if (actor == null || payload.reset() || !actor.player.equals(player)) { ACTORS.put(payload.actor(), new Actor(payload.actor(), player)); }
+	}
+
+	public static void onPing(ActorPingPayload payload)
+	{
+		Actor actor = ACTORS.get(payload.actor());
+		if (actor == null) { return; }
+		if (actor.waitingPings.size() >= MAX_WAITING_PINGS) { actor.waitingPings.remove(); }
+		actor.waitingPings.add(payload);
+	}
+
+	/** Called when the avatar of this player sends a ping. The backend of Figura doesn't tell the server about it. */
+	public static void sendPing(int id, byte[] data)
+	{
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.getConnection() == null || data.length > PingPayload.MAX_LENGTH || !canSendPings.getAsBoolean()) { return; }
+		minecraft.getConnection().send(new ServerboundCustomPayloadPacket(new PingPayload(id, data)));
+	}
+
+	public static void tick(Minecraft minecraft)
+	{
+		if (minecraft.level == null || minecraft.getConnection() == null) { ACTORS.clear(); }
+		else if (!AvatarManager.panic) { ACTORS.values().removeIf((actor) -> !actor.tick(minecraft)); }
+	}
+
+	private static class Actor
+	{
+		private final UUID id;
+		private final UUID player;
+		private final Queue<ActorPingPayload> waitingPings = new ArrayDeque<>();
+		private @Nullable Avatar avatar = null;
+		private @Nullable CompoundTag loadedData = null;
+		private int missingTicks = 0;
+
+		private Actor(UUID id, UUID player)
+		{
+			this.id = id;
+			this.player = player;
+		}
+
+		private boolean tick(Minecraft minecraft)
+		{
+			boolean visible = minecraft.level.getPlayerByUUID(id) != null;
+			boolean listed = minecraft.getConnection().getPlayerInfo(id) != null;
+			missingTicks = (visible || listed) ? 0 : (missingTicks + 1);
+
+			// a removed actor leaves the player list before it disappears
+			if (visible && listed) { updateAvatar(); }
+			if (avatar != null && avatar.loaded)
+			{
+				ActorPingPayload ping;
+				while ((ping = waitingPings.poll()) != null) { avatar.runPing(ping.id(), ping.data()); }
+			}
+			if (missingTicks < REMOVE_AFTER) { return true; }
+
+			AvatarManager.clearAvatars(id); // Figura keeps avatars of players who left, they would add up
+			return false;
+		}
+
+		/** Every actor needs its own copy, because the script of an avatar belongs to a single entity. */
+		private void updateAvatar()
+		{
+			Avatar source = AvatarManager.getAvatarForPlayer(player); // downloads it if needed, also for offline players
+			CompoundTag data = (source != null && source.loaded) ? source.nbt : null;
+			if (data == null) { return; } // the player may have left the server, so the actor keeps its avatar
+
+			boolean isLoaded = (avatar != null && AvatarManager.getLoadedAvatar(id) == avatar);
+			boolean changed = (data != loadedData && !data.equals(loadedData));
+			loadedData = data;
+			if (isLoaded && !changed) { return; }
+
+			AvatarManager.setAvatar(id, data);
+			avatar = AvatarManager.getLoadedAvatar(id);
+
+			// Figura would ask its backend for an avatar of the actor and replace this one with the answer
+			AvatarManager.getAvatarForPlayer(id);
+			NetworkStuff.clear(id);
+		}
+	}
+}

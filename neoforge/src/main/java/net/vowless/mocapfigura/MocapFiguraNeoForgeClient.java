@@ -1,0 +1,29 @@
+package net.vowless.mocapfigura;
+
+import net.minecraft.client.Minecraft;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.vowless.mocapfigura.client.ActorAvatars;
+import net.vowless.mocapfigura.network.ActorAvatarPayload;
+import net.vowless.mocapfigura.network.ActorPingPayload;
+import net.vowless.mocapfigura.network.PingPayload;
+
+/** Separate class, because servers can't load classes of the client. */
+class MocapFiguraNeoForgeClient
+{
+	static void init()
+	{
+		NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> ActorAvatars.tick(Minecraft.getInstance()));
+		ActorAvatars.init(() -> Minecraft.getInstance().getConnection().hasChannel(PingPayload.TYPE));
+	}
+
+	static void onAvatar(ActorAvatarPayload payload)
+	{
+		ActorAvatars.onAvatar(payload);
+	}
+
+	static void onPing(ActorPingPayload payload)
+	{
+		ActorAvatars.onPing(payload);
+	}
+}

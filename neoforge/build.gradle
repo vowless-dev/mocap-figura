@@ -1,0 +1,57 @@
+plugins
+{
+	id "net.neoforged.moddev" version "${neoforge_moddev_version}"
+}
+
+sourceSets
+{
+	// the test is shared with Fabric
+	gametest
+	{
+		java.srcDir project(":fabric").file("src/gametest/java")
+		java.exclude "**/FabricHarness.java"
+		resources.srcDir project(":fabric").file("src/gametest/resources")
+		resources.exclude "fabric.mod.json"
+		compileClasspath += main.output
+		runtimeClasspath += main.output
+	}
+}
+
+neoForge
+{
+	version = neoforge_version
+	addModdingDependenciesTo sourceSets.gametest
+
+	mods
+	{
+		"${mod_id}" { sourceSet sourceSets.main }
+		"${mod_id}_test" { sourceSet sourceSets.gametest }
+	}
+
+	runs
+	{
+		client { client() }
+		server { server() }
+		clientTest
+		{
+			client()
+			gameDirectory = file("run/clientTest")
+			sourceSet = sourceSets.gametest
+			loadedMods = [mods."${mod_id}", mods."${mod_id}_test"]
+		}
+	}
+
+}
+
+dependencies
+{
+	// Mocap Plus, Figura, see README
+	implementation fileTree(dir: rootProject.file("libs/neoforge"), include: "*.jar")
+	compileOnly fileTree(dir: rootProject.file("libs/nested"), include: "*.jar") // libraries from inside of the mods
+}
+
+configurations
+{
+	gametestImplementation.extendsFrom implementation
+	gametestCompileOnly.extendsFrom compileOnly
+}
