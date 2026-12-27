@@ -23,6 +23,9 @@ public class MocapFiguraFabric implements ModInitializer
 		{
 			if (channels.contains(ActorAvatarPayload.TYPE.id())) { server.execute(() -> MocapFigura.onClientReady(handler.player)); }
 		});
-		MocapFigura.init(ServerPlayNetworking::canSend);
+		MocapFigura.init((player, payload) ->
+		{
+			if (ServerPlayNetworking.canSend(player, payload.type())) { ServerPlayNetworking.send(player, payload); }
+		});
 	}
 }

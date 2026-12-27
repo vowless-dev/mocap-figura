@@ -1,6 +1,5 @@
 package net.vowless.mocapfigura;
 
-import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -18,7 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.WeakHashMap;
-import java.util.function.BiPredicate;
+import java.util.function.BiConsumer;
 
 /** Server side: remembers whose avatar the actors wear and tells it to clients. Figura itself only exists on clients. */
 public class MocapFigura
@@ -26,14 +25,14 @@ public class MocapFigura
 	public static final String MOD_ID = "mocap_figura";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 	private static final Map<ServerPlayer, ActorAvatar> ACTORS = new WeakHashMap<>();
-	private static BiPredicate<ServerPlayer, CustomPacketPayload.Type<?>> canSend = (player, type) -> false;
+	private static BiConsumer<ServerPlayer, CustomPacketPayload> sender = (player, payload) -> {};
 	private static @Nullable MocapExtension extension = null;
 	public static @Nullable MocapSetting<Boolean> showAvatars = null;
 
-	/** @param canSendPredicate checks if the client of a player knows the packet */
-	public static void init(BiPredicate<ServerPlayer, CustomPacketPayload.Type<?>> canSendPredicate)
+	/** @param payloadSender sends a packet if the client of the player knows it */
+	public static void init(BiConsumer<ServerPlayer, CustomPacketPayload> payloadSender)
 	{
-		canSend = canSendPredicate;
+		sender = payloadSender;
 		MocapAPI.executeAfterInit(() ->
 		{
 			extension = MocapAPI.registerExtension(MOD_ID, (short)1);
@@ -60,7 +59,7 @@ public class MocapFigura
 	{
 		if (!(entity instanceof ServerPlayer actor)) { return; }
 		ActorAvatar avatar = ACTORS.get(actor);
-		if (avatar != null) { send(viewer, new ActorAvatarPayload(actor.getUUID(), Optional.of(avatar.player), false)); }
+		if (avatar != null) { sender.accept(viewer, new ActorAvatarPayload(actor.getUUID(), Optional.of(avatar.player), false)); }
 	}
 
 	/** For clients that register their channels after they already see actors. */
@@ -93,12 +92,7 @@ public class MocapFigura
 	/** Also sent to players far away, so the avatar is in the right state when they come closer. */
 	private static void broadcast(ServerPlayer actor, CustomPacketPayload payload)
 	{
-		actor.serverLevel().players().forEach((viewer) -> send(viewer, payload));
-	}
-
-	private static void send(ServerPlayer viewer, CustomPacketPayload payload)
-	{
-		if (canSend.test(viewer, payload.type())) { viewer.connection.send(new ClientboundCustomPayloadPacket(payload)); }
+		actor.serverLevel().players().forEach((viewer) -> sender.accept(viewer, payload));
 	}
 
 	private static class ActorAvatar
