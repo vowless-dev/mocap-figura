@@ -30,8 +30,16 @@ neoForge
 
 	runs
 	{
-		client { client() }
-		server { server() }
+		client
+		{
+			client()
+			loadedMods = [mods."${mod_id}"]
+		}
+		server
+		{
+			server()
+			loadedMods = [mods."${mod_id}"]
+		}
 		clientTest
 		{
 			client()
@@ -46,7 +54,8 @@ neoForge
 dependencies
 {
 	// Mocap Plus, Figura, see README
-	implementation fileTree(dir: rootProject.file("libs/neoforge"), include: "*.jar")
+	implementation fileTree(dir: rootProject.file("libs/neoforge"), include: "*.jar", exclude: "figura*.jar")
+	compileOnly fileTree(dir: rootProject.file("libs/neoforge"), include: "figura*.jar") // servers crash with it
 	compileOnly fileTree(dir: rootProject.file("libs/nested"), include: "*.jar") // libraries from inside of the mods
 }
 
@@ -54,4 +63,9 @@ configurations
 {
 	gametestImplementation.extendsFrom implementation
 	gametestCompileOnly.extendsFrom compileOnly
+}
+
+dependencies
+{
+	gametestRuntimeOnly fileTree(dir: rootProject.file("libs/neoforge"), include: "figura*.jar")
 }

@@ -121,9 +121,7 @@ public class FiguraTest implements FabricClientGameTest
 	private void testPlayback(int i)
 	{
 		start();
-		ctx.waitTicks(10);
-		UUID actor = onlyActor();
-		check(ctx.computeOnClient((minecraft) -> isReady(avatar(actor))), "actor should have an avatar");
+		UUID actor = waitForActor();
 		ctx.runOnClient((minecraft) ->
 		{
 			check(avatar(actor) != playerAvatar(minecraft), "actor should have its own copy of the avatar");
@@ -161,12 +159,12 @@ public class FiguraTest implements FabricClientGameTest
 	private void testTwoActors()
 	{
 		start();
-		ctx.waitFor((minecraft) -> !actors(minecraft).isEmpty(), 20);
-		UUID first = onlyActor();
+		UUID first = waitForActor();
 		waitForPings(first, 2);
 		start();
-		ctx.waitTicks(10);
+		ctx.waitFor((minecraft) -> actors(minecraft).size() == 2, 200);
 		UUID second = actors().stream().filter((uuid) -> !uuid.equals(first)).findFirst().orElseThrow();
+		ctx.waitFor((minecraft) -> isReady(avatar(second)), 40);
 		check(ctx.computeOnClient((minecraft) -> pings(avatar(first))) >= 2, "first actor should keep its state");
 		checkState(second, "second actor", STATES[0]);
 		stopAll();
@@ -176,8 +174,7 @@ public class FiguraTest implements FabricClientGameTest
 	{
 		command("mocap playback modifiers set time loop true");
 		start();
-		ctx.waitFor((minecraft) -> !actors(minecraft).isEmpty(), 20);
-		UUID actor = onlyActor();
+		UUID actor = waitForActor();
 		waitForPings(actor, 4);
 		waitForPings(actor, 0);
 		check(actor.equals(onlyActor()), "actor should stay the same in a loop");
@@ -190,8 +187,7 @@ public class FiguraTest implements FabricClientGameTest
 	{
 		command("mocap playback modifiers set time loop true");
 		start();
-		ctx.waitTicks(10);
-		UUID actor = onlyActor();
+		UUID actor = waitForActor();
 		command("tp @s 1000 -60 0");
 		ctx.waitTicks(20);
 		check(actors().isEmpty(), "actor should be too far away");
@@ -242,9 +238,10 @@ public class FiguraTest implements FabricClientGameTest
 	{
 		command("mocap playback modifiers set time loop true");
 		start();
-		ctx.waitTicks(10);
+		waitForActor();
 		disconnect();
 		connect();
+		ctx.waitFor((minecraft) -> !actors(minecraft).isEmpty(), 200);
 		ctx.waitTicks(20);
 		List<UUID> actors = actors();
 		System.out.println("FIGURA: actors after joining again " + actors);
@@ -347,6 +344,17 @@ public class FiguraTest implements FabricClientGameTest
 	private static List<UUID> actors(Minecraft minecraft)
 	{
 		return minecraft.level.players().stream().filter((player) -> player != minecraft.player).map(AbstractClientPlayer::getUUID).toList();
+	}
+
+	/** Mocap may have to download the skin before it starts. */
+	private UUID waitForActor()
+	{
+		ctx.waitFor((minecraft) -> !actors(minecraft).isEmpty(), 200);
+		UUID actor = onlyActor();
+		long start = ctx.computeOnClient((minecraft) -> minecraft.level.getGameTime());
+		ctx.waitFor((minecraft) -> isReady(avatar(actor)) && avatar(actor).luaRuntime.getUser() != null, 40);
+		System.out.println("FIGURA: avatar loaded " + (ctx.computeOnClient((minecraft) -> minecraft.level.getGameTime()) - start) + " ticks after the actor appeared");
+		return actor;
 	}
 
 	private UUID onlyActor()

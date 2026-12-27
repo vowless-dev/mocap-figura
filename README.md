@@ -4,7 +4,7 @@ Actors in mocap recordings wear the [Figura](https://modrinth.com/mod/figura) av
 
 - `show_avatars`: Actors wear the avatar. Disable it to play them with their normal skin
 
-Needs [Mocap Plus](https://modrinth.com/mod/mocap-plus) 1.5.4 or newer. Needed on the server and for every player who wants to see the avatars, Figura only for the players. The avatar has to be uploaded to Figura, otherwise only its owner sees it on actors.
+Needs [Mocap Plus](https://modrinth.com/mod/mocap-plus) 1.5.4 or newer. Needed on the server and for every player who wants to see the avatars. Figura is only for the players, NeoForge servers crash with it. The avatar has to be uploaded to Figura, otherwise only its owner sees it on actors.
 
 ## Building
 

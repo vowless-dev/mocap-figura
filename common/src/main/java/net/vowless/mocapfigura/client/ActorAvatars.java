@@ -96,7 +96,7 @@ public class ActorAvatars
 
 			// a removed actor leaves the player list before it disappears
 			if (visible && listed) { updateAvatar(); }
-			if (avatar != null && avatar.loaded)
+			if (avatar != null && avatar.loaded && (avatar.luaRuntime == null || avatar.luaRuntime.getUser() != null)) // scripts can't use the player before that
 			{
 				ActorPingPayload ping;
 				while ((ping = waitingPings.poll()) != null) { avatar.runPing(ping.id(), ping.data()); }
