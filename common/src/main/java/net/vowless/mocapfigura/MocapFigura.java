@@ -1,7 +1,9 @@
 package net.vowless.mocapfigura;
 
-import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.game.ClientboundCustomPayloadPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.mt1006.mocap.api.v1.MocapAPI;
@@ -9,6 +11,7 @@ import net.mt1006.mocap.api.v1.extension.MocapExtension;
 import net.mt1006.mocap.api.v1.extension.MocapSetting;
 import net.vowless.mocapfigura.network.ActorAvatarPayload;
 import net.vowless.mocapfigura.network.ActorPingPayload;
+import net.vowless.mocapfigura.network.Payload;
 import net.vowless.mocapfigura.network.PingPayload;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -26,12 +29,12 @@ public class MocapFigura
 	public static final String MOD_ID = "mocap_figura";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 	private static final Map<ServerPlayer, ActorAvatar> ACTORS = new WeakHashMap<>();
-	private static BiPredicate<ServerPlayer, CustomPacketPayload.Type<?>> canSend = (player, type) -> false;
+	private static BiPredicate<ServerPlayer, ResourceLocation> canSend = (player, id) -> false;
 	private static @Nullable MocapExtension extension = null;
 	public static @Nullable MocapSetting<Boolean> showAvatars = null;
 
 	/** @param canSendPredicate checks if the client of a player knows the packet */
-	public static void init(BiPredicate<ServerPlayer, CustomPacketPayload.Type<?>> canSendPredicate)
+	public static void init(BiPredicate<ServerPlayer, ResourceLocation> canSendPredicate)
 	{
 		canSend = canSendPredicate;
 		MocapAPI.executeAfterInit(() ->
@@ -53,7 +56,7 @@ public class MocapFigura
 	public static void onPing(ServerPlayer player, PingPayload payload)
 	{
 		if (extension == null || !extension.isRecordingActive()) { return; }
-		extension.findRecordingByRecordedPlayer(player).forEach((recording) -> recording.addAction(new PingAction(payload.id(), payload.data())));
+		extension.findRecordingByRecordedPlayer(player).forEach((recording) -> recording.addAction(new PingAction(payload.pingId(), payload.data())));
 	}
 
 	public static void onStartTracking(ServerPlayer viewer, Entity entity)
@@ -91,14 +94,17 @@ public class MocapFigura
 	}
 
 	/** Also sent to players far away, so the avatar is in the right state when they come closer. */
-	private static void broadcast(ServerPlayer actor, CustomPacketPayload payload)
+	private static void broadcast(ServerPlayer actor, Payload payload)
 	{
 		actor.serverLevel().players().forEach((viewer) -> send(viewer, payload));
 	}
 
-	private static void send(ServerPlayer viewer, CustomPacketPayload payload)
+	private static void send(ServerPlayer viewer, Payload payload)
 	{
-		if (canSend.test(viewer, payload.type())) { viewer.connection.send(new ClientboundCustomPayloadPacket(payload)); }
+		if (!canSend.test(viewer, payload.id())) { return; }
+		FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+		payload.write(buf);
+		viewer.connection.send(new ClientboundCustomPayloadPacket(payload.id(), buf));
 	}
 
 	private static class ActorAvatar

@@ -1,8 +1,10 @@
 package net.vowless.mocapfigura.client;
 
+import io.netty.buffer.Unpooled;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.game.ServerboundCustomPayloadPacket;
 import net.vowless.mocapfigura.network.ActorAvatarPayload;
 import net.vowless.mocapfigura.network.ActorPingPayload;
 import net.vowless.mocapfigura.network.PingPayload;
@@ -64,7 +66,9 @@ public class ActorAvatars
 	{
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft.getConnection() == null || data.length > PingPayload.MAX_LENGTH || !canSendPings.getAsBoolean()) { return; }
-		minecraft.getConnection().send(new ServerboundCustomPayloadPacket(new PingPayload(id, data)));
+		FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+		new PingPayload(id, data).write(buf);
+		minecraft.getConnection().send(new ServerboundCustomPayloadPacket(PingPayload.ID, buf));
 	}
 
 	public static void tick(Minecraft minecraft)
@@ -99,7 +103,7 @@ public class ActorAvatars
 			if (avatar != null && avatar.loaded && (avatar.luaRuntime == null || avatar.luaRuntime.getUser() != null)) // scripts can't use the player before that
 			{
 				ActorPingPayload ping;
-				while ((ping = waitingPings.poll()) != null) { avatar.runPing(ping.id(), ping.data()); }
+				while ((ping = waitingPings.poll()) != null) { avatar.runPing(ping.pingId(), ping.data()); }
 			}
 			if (missingTicks < REMOVE_AFTER) { return true; }
 

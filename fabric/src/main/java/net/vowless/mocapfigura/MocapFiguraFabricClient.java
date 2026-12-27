@@ -15,9 +15,17 @@ public class MocapFiguraFabricClient implements ClientModInitializer
 	{
 		if (!FabricLoader.getInstance().isModLoaded("figura")) { return; }
 
-		ClientPlayNetworking.registerGlobalReceiver(ActorAvatarPayload.TYPE, (payload, ctx) -> ActorAvatars.onAvatar(payload));
-		ClientPlayNetworking.registerGlobalReceiver(ActorPingPayload.TYPE, (payload, ctx) -> ActorAvatars.onPing(payload));
+		ClientPlayNetworking.registerGlobalReceiver(ActorAvatarPayload.ID, (minecraft, handler, buf, sender) ->
+		{
+			ActorAvatarPayload payload = new ActorAvatarPayload(buf);
+			minecraft.execute(() -> ActorAvatars.onAvatar(payload));
+		});
+		ClientPlayNetworking.registerGlobalReceiver(ActorPingPayload.ID, (minecraft, handler, buf, sender) ->
+		{
+			ActorPingPayload payload = new ActorPingPayload(buf);
+			minecraft.execute(() -> ActorAvatars.onPing(payload));
+		});
 		ClientTickEvents.END_CLIENT_TICK.register(ActorAvatars::tick);
-		ActorAvatars.init(() -> ClientPlayNetworking.canSend(PingPayload.TYPE));
+		ActorAvatars.init(() -> ClientPlayNetworking.canSend(PingPayload.ID));
 	}
 }

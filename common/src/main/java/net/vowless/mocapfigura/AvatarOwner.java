@@ -3,7 +3,7 @@ package net.vowless.mocapfigura;
 import com.google.common.collect.Iterables;
 import com.google.gson.JsonObject;
 import com.mojang.authlib.properties.Property;
-import com.mojang.util.UndashedUuid;
+import com.mojang.util.UUIDTypeAdapter;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.entity.Entity;
@@ -90,9 +90,9 @@ public class AvatarOwner implements MocapStateAction
 		if (textures == null) { return null; }
 		try
 		{
-			JsonObject json = GsonHelper.parse(new String(Base64.getDecoder().decode(textures.value()), StandardCharsets.UTF_8));
+			JsonObject json = GsonHelper.parse(new String(Base64.getDecoder().decode(textures.getValue()), StandardCharsets.UTF_8));
 			return playerName.equalsIgnoreCase(json.get("profileName").getAsString())
-					? UndashedUuid.fromStringLenient(json.get("profileId").getAsString()) : null;
+					? UUIDTypeAdapter.fromString(json.get("profileId").getAsString()) : null;
 		}
 		catch (RuntimeException e)
 		{

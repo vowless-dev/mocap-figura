@@ -1,8 +1,8 @@
 package net.vowless.mocapfigura;
 
 import net.minecraft.client.Minecraft;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
 import net.vowless.mocapfigura.client.ActorAvatars;
 import net.vowless.mocapfigura.network.ActorAvatarPayload;
 import net.vowless.mocapfigura.network.ActorPingPayload;
@@ -13,8 +13,11 @@ class MocapFiguraNeoForgeClient
 {
 	static void init()
 	{
-		NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> ActorAvatars.tick(Minecraft.getInstance()));
-		ActorAvatars.init(() -> Minecraft.getInstance().getConnection().hasChannel(PingPayload.TYPE));
+		MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent event) ->
+		{
+			if (event.phase == TickEvent.Phase.END) { ActorAvatars.tick(Minecraft.getInstance()); }
+		});
+		ActorAvatars.init(() -> MocapFiguraNeoForge.isPresent(PingPayload.ID, Minecraft.getInstance().getConnection().getConnection()));
 	}
 
 	static void onAvatar(ActorAvatarPayload payload)

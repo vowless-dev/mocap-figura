@@ -1,21 +1,25 @@
 package net.vowless.mocapfigura.network;
 
-import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.vowless.mocapfigura.MocapFigura;
 
 /** Client to server: the avatar of the player sent a ping. */
-public record PingPayload(int id, byte[] data) implements CustomPacketPayload
+public record PingPayload(int pingId, byte[] data) implements Payload
 {
 	public static final int MAX_LENGTH = 16384; // a lot more than the backend of Figura allows, but packets have a limit
-	public static final Type<PingPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(MocapFigura.MOD_ID, "ping"));
-	public static final StreamCodec<ByteBuf, PingPayload> CODEC = StreamCodec.composite(
-			ByteBufCodecs.INT, PingPayload::id,
-			ByteBufCodecs.byteArray(MAX_LENGTH), PingPayload::data,
-			PingPayload::new);
+	public static final ResourceLocation ID = new ResourceLocation(MocapFigura.MOD_ID, "ping");
 
-	@Override public Type<PingPayload> type() { return TYPE; }
+	public PingPayload(FriendlyByteBuf buf)
+	{
+		this(buf.readInt(), buf.readByteArray(MAX_LENGTH));
+	}
+
+	@Override public void write(FriendlyByteBuf buf)
+	{
+		buf.writeInt(pingId);
+		buf.writeByteArray(data);
+	}
+
+	@Override public ResourceLocation id() { return ID; }
 }

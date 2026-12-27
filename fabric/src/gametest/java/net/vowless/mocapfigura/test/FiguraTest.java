@@ -254,7 +254,7 @@ public class FiguraTest implements FabricClientGameTest
 	private void connect()
 	{
 		ctx.runOnClient((minecraft) -> ConnectScreen.startConnecting(new TitleScreen(), minecraft, ServerAddress.parseString(SERVER),
-				new ServerData("test", SERVER, ServerData.Type.OTHER), false, null));
+				new ServerData("test", SERVER, false), false));
 		ctx.waitFor((minecraft) -> minecraft.level != null && minecraft.player != null && minecraft.screen == null, 1200);
 	}
 
@@ -263,7 +263,7 @@ public class FiguraTest implements FabricClientGameTest
 		ctx.runOnClient((minecraft) ->
 		{
 			minecraft.level.disconnect();
-			minecraft.disconnect(new TitleScreen());
+			minecraft.clearLevel(new TitleScreen());
 		});
 		ctx.waitTicks(20);
 	}

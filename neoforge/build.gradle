@@ -1,71 +1,63 @@
 plugins
 {
-	id "net.neoforged.moddev" version "${neoforge_moddev_version}"
+	id "net.neoforged.moddev.legacyforge" version "${neoforge_moddev_version}"
 }
 
-sourceSets
-{
-	// the test is shared with Fabric
-	gametest
-	{
-		java.srcDir project(":fabric").file("src/gametest/java")
-		java.exclude "**/FabricHarness.java"
-		resources.srcDir project(":fabric").file("src/gametest/resources")
-		resources.exclude "fabric.mod.json"
-		compileClasspath += main.output
-		runtimeClasspath += main.output
-	}
-}
+base.archivesName = "${mod_jar_name}-FORGE-${minecraft_version}"
 
-neoForge
+// NeoForge 47.1 and Forge 47 are compatible with each other, use "-Pforge" to run it with Forge
+legacyForge
 {
-	version = neoforge_version
-	addModdingDependenciesTo sourceSets.gametest
-
-	mods
+	enable
 	{
-		"${mod_id}" { sourceSet sourceSets.main }
-		"${mod_id}_test" { sourceSet sourceSets.gametest }
+		if (project.hasProperty("forge")) { forgeVersion = forge_version }
+		else { neoForgeVersion = neoforge_version }
 	}
 
 	runs
 	{
-		client
-		{
-			client()
-			loadedMods = [mods."${mod_id}"]
-		}
-		server
-		{
-			server()
-			loadedMods = [mods."${mod_id}"]
-		}
-		clientTest
-		{
-			client()
-			gameDirectory = file("run/clientTest")
-			sourceSet = sourceSets.gametest
-			loadedMods = [mods."${mod_id}", mods."${mod_id}_test"]
-		}
+		client { client() }
+		server { server() }
+		gameTestServer { type = "gameTestServer" }
 	}
 
+	mods
+	{
+		"${mod_id}" { sourceSet sourceSets.main }
+	}
+}
+
+repositories
+{
+	flatDir { dirs rootProject.file("libs/neoforge") }
+}
+
+mixin
+{
+	add sourceSets.main, "${mod_id}.refmap.json"
+	config "${mod_id}.mixins.json"
+}
+
+jar { manifest.attributes("MixinConfigs": "${mod_id}.mixins.json") }
+
+processResources
+{
+	filesMatching("*.mixins.json") { filter { it.replace('"minVersion"', "\"refmap\": \"${mod_id}.refmap.json\", \"minVersion\"") } }
+}
+
+// Plays the test of the Fabric module: "gradlew :neoforge:runClient -Pforge -PclientTest"
+if (project.hasProperty("clientTest"))
+{
+	sourceSets.main.java.srcDirs("src/clientTest/java", "../fabric/src/gametest/java")
+	sourceSets.main.java.exclude("**/FabricHarness.java")
+	sourceSets.main.resources.srcDir("../fabric/src/gametest/resources")
+	sourceSets.main.resources.exclude("fabric.mod.json")
 }
 
 dependencies
 {
+	annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
 	// Mocap Plus, Figura, see README
-	implementation fileTree(dir: rootProject.file("libs/neoforge"), include: "*.jar", exclude: "figura*.jar")
-	compileOnly fileTree(dir: rootProject.file("libs/neoforge"), include: "figura*.jar") // servers crash with it
-	compileOnly fileTree(dir: rootProject.file("libs/nested"), include: "*.jar") // libraries from inside of the mods
-}
-
-configurations
-{
-	gametestImplementation.extendsFrom implementation
-	gametestCompileOnly.extendsFrom compileOnly
-}
-
-dependencies
-{
-	gametestRuntimeOnly fileTree(dir: rootProject.file("libs/neoforge"), include: "figura*.jar")
+	rootProject.file("libs/neoforge").listFiles().each { modImplementation([group: "libs", name: it.name.replace("-local.jar", ""), version: "local"]) }
+	compileOnly fileTree(dir: rootProject.file("libs/nested"), include: "*.jar") // libraries from inside of Figura
 }
