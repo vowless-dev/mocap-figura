@@ -10,4 +10,4 @@ Avatars have to be uploaded to Figura, otherwise only their owner sees them on a
 
 ## Building
 
-Put the Mocap Plus and Figura jars in `libs/fabric` and `libs/neoforge`, the luaj libraries from inside of Figura in `libs/nested` and run `gradlew build`. Each Minecraft version is on its own branch.
+Put the Mocap Plus and Figura jars in `libs/fabric`, `libs/neoforge` and `libs/forge`, the luaj libraries from inside of Figura in `libs/nested` and run `gradlew build`. Each Minecraft version is on its own branch.

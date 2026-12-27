@@ -1,0 +1,62 @@
+plugins
+{
+	id "net.minecraftforge.gradle" version "${forge_gradle_version}"
+}
+
+minecraft
+{
+	mappings channel: "official", version: minecraft_version
+}
+
+repositories
+{
+	minecraft.mavenizer(it)
+	maven fg.forgeMaven
+	maven fg.minecraftLibsMaven
+	mavenCentral()
+}
+
+sourceSets
+{
+	// the test is shared with Fabric, it's started with the finished files in a normal game
+	gametest
+	{
+		java.srcDir project(":fabric").file("src/gametest/java")
+		java.exclude "**/FabricHarness.java"
+		resources.srcDir project(":fabric").file("src/gametest/resources")
+		resources.exclude "fabric.mod.json"
+		compileClasspath += main.output
+	}
+}
+
+configurations
+{
+	gametestCompileOnly.extendsFrom compileOnly
+	gametestImplementation.extendsFrom implementation
+}
+
+jar { manifest.attributes("MixinConfigs": "${mod_id}.mixins.json") }
+
+tasks.register("gametestJar", Jar)
+{
+	from sourceSets.gametest.output
+	archiveClassifier = "gametest"
+	destinationDirectory = layout.buildDirectory.dir("gametest")
+}
+
+dependencies
+{
+	implementation minecraft.dependency("net.minecraftforge:forge:${forge_version}")
+	compileOnly "org.spongepowered:mixin:0.8.5"
+
+	// Mocap Plus, Figura, see README
+	compileOnly fileTree(dir: rootProject.file("libs/forge"), include: "*.jar")
+	compileOnly fileTree(dir: rootProject.file("libs/nested"), include: "*.jar") // libraries from inside of the mods
+}
+
+// Mixin of Forge asks for a version
+processResources
+{
+	inputs.property("mixinVersion", "0.8")
+	filesMatching("*.mixins.json") { filter { it.replace('"required": true,', '"required": true, "minVersion": "0.8",') } }
+}
