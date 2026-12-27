@@ -13,7 +13,7 @@ import java.util.UUID;
 /** Server to client: recorded ping for the avatar of an actor. */
 public record ActorPingPayload(UUID actor, int id, byte[] data) implements CustomPacketPayload
 {
-	public static final Type<ActorPingPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(MocapFigura.MOD_ID, "actor_ping"));
+	public static final Type<ActorPingPayload> TYPE = new Type<>(new ResourceLocation(MocapFigura.MOD_ID, "actor_ping"));
 	public static final StreamCodec<ByteBuf, ActorPingPayload> CODEC = StreamCodec.composite(
 			UUIDUtil.STREAM_CODEC, ActorPingPayload::actor,
 			ByteBufCodecs.INT, ActorPingPayload::id,

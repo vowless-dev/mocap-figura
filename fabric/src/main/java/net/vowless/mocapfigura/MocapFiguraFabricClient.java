@@ -18,6 +18,9 @@ public class MocapFiguraFabricClient implements ClientModInitializer
 		ClientPlayNetworking.registerGlobalReceiver(ActorAvatarPayload.TYPE, (payload, ctx) -> ActorAvatars.onAvatar(payload));
 		ClientPlayNetworking.registerGlobalReceiver(ActorPingPayload.TYPE, (payload, ctx) -> ActorAvatars.onPing(payload));
 		ClientTickEvents.END_CLIENT_TICK.register(ActorAvatars::tick);
-		ActorAvatars.init(() -> ClientPlayNetworking.canSend(PingPayload.TYPE));
+		ActorAvatars.init((payload) ->
+		{
+			if (ClientPlayNetworking.canSend(PingPayload.TYPE)) { ClientPlayNetworking.send(payload); }
+		});
 	}
 }

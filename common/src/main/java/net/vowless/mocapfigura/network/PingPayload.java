@@ -11,7 +11,7 @@ import net.vowless.mocapfigura.MocapFigura;
 public record PingPayload(int id, byte[] data) implements CustomPacketPayload
 {
 	public static final int MAX_LENGTH = 16384; // a lot more than the backend of Figura allows, but packets have a limit
-	public static final Type<PingPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(MocapFigura.MOD_ID, "ping"));
+	public static final Type<PingPayload> TYPE = new Type<>(new ResourceLocation(MocapFigura.MOD_ID, "ping"));
 	public static final StreamCodec<ByteBuf, PingPayload> CODEC = StreamCodec.composite(
 			ByteBufCodecs.INT, PingPayload::id,
 			ByteBufCodecs.byteArray(MAX_LENGTH), PingPayload::data,

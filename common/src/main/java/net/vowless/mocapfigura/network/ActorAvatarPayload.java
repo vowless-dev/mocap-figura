@@ -17,7 +17,7 @@ import java.util.UUID;
  */
 public record ActorAvatarPayload(UUID actor, Optional<UUID> player, boolean reset) implements CustomPacketPayload
 {
-	public static final Type<ActorAvatarPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(MocapFigura.MOD_ID, "actor_avatar"));
+	public static final Type<ActorAvatarPayload> TYPE = new Type<>(new ResourceLocation(MocapFigura.MOD_ID, "actor_avatar"));
 	public static final StreamCodec<ByteBuf, ActorAvatarPayload> CODEC = StreamCodec.composite(
 			UUIDUtil.STREAM_CODEC, ActorAvatarPayload::actor,
 			ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), ActorAvatarPayload::player,
