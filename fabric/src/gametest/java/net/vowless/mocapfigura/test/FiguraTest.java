@@ -67,6 +67,7 @@ public class FiguraTest implements FabricClientGameTest
 	{
 		ctx.waitTicks(100);
 		loadAvatar();
+		warmUp();
 		record();
 		for (int i = 0; i < 2; i++) { testPlayback(i); }
 		testTwoActors();
@@ -96,11 +97,23 @@ public class FiguraTest implements FabricClientGameTest
 		System.out.println("FIGURA: avatar of the player has " + ctx.computeOnClient((minecraft) -> playerAvatar(minecraft).fileSize) + " bytes");
 	}
 
+	/** The first recording and playback stop the server for a moment. */
+	private void warmUp()
+	{
+		command("mocap settings recording start_instantly true");
+		command("mocap recording start");
+		ctx.waitTicks(40);
+		command("mocap recording stop");
+		command("mocap recording save warm_up");
+		command("mocap playback start_at warm_up 0 -60 3");
+		waitForActor();
+		ctx.waitFor((minecraft) -> actors(minecraft).isEmpty(), 100);
+	}
+
 	/** The avatar goes through all STATES. */
 	private void record()
 	{
 		command("tp @s 0 -60 0 0 10");
-		command("mocap settings recording start_instantly true");
 		command("mocap recording start");
 		ctx.waitTicks(50);
 		pingTimes[1] = ping("hat", LuaValue.TRUE);
@@ -254,7 +267,7 @@ public class FiguraTest implements FabricClientGameTest
 	private void connect()
 	{
 		ctx.runOnClient((minecraft) -> ConnectScreen.startConnecting(new TitleScreen(), minecraft, ServerAddress.parseString(SERVER),
-				new ServerData("test", SERVER, false), false));
+				new ServerData("test", SERVER, ServerData.Type.OTHER), false));
 		ctx.waitFor((minecraft) -> minecraft.level != null && minecraft.player != null && minecraft.screen == null, 1200);
 	}
 
@@ -263,7 +276,7 @@ public class FiguraTest implements FabricClientGameTest
 		ctx.runOnClient((minecraft) ->
 		{
 			minecraft.level.disconnect();
-			minecraft.clearLevel(new TitleScreen());
+			minecraft.disconnect(new TitleScreen());
 		});
 		ctx.waitTicks(20);
 	}
@@ -285,21 +298,21 @@ public class FiguraTest implements FabricClientGameTest
 		ctx.waitTicks(2);
 	}
 
-	/** @return time in the world */
+	/** @return ticks of the client, because its time in the world jumps after a lag of the server */
 	private long ping(String name, LuaValue argument)
 	{
 		return ctx.computeOnClient((minecraft) ->
 		{
 			playerAvatar(minecraft).luaRuntime.ping.get(name).call(argument);
-			return minecraft.level.getGameTime();
+			return ctx.getTicks();
 		});
 	}
 
-	/** @return time in the world */
+	/** @return ticks of the client, because its time in the world jumps after a lag of the server */
 	private long waitForPings(UUID actor, int count)
 	{
 		ctx.waitFor((minecraft) -> isReady(avatar(actor)) && pings(avatar(actor)) == count, 300);
-		return ctx.computeOnClient((minecraft) -> minecraft.level.getGameTime());
+		return ctx.computeOnClient((minecraft) -> ctx.getTicks());
 	}
 
 	private static int pings(Avatar avatar)
@@ -351,9 +364,9 @@ public class FiguraTest implements FabricClientGameTest
 	{
 		ctx.waitFor((minecraft) -> !actors(minecraft).isEmpty(), 200);
 		UUID actor = onlyActor();
-		long start = ctx.computeOnClient((minecraft) -> minecraft.level.getGameTime());
+		long start = ctx.computeOnClient((minecraft) -> ctx.getTicks());
 		ctx.waitFor((minecraft) -> isReady(avatar(actor)) && avatar(actor).luaRuntime.getUser() != null, 40);
-		System.out.println("FIGURA: avatar loaded " + (ctx.computeOnClient((minecraft) -> minecraft.level.getGameTime()) - start) + " ticks after the actor appeared");
+		System.out.println("FIGURA: avatar loaded " + (ctx.computeOnClient((minecraft) -> ctx.getTicks()) - start) + " ticks after the actor appeared");
 		return actor;
 	}
 

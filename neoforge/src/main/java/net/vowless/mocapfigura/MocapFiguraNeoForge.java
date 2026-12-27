@@ -1,69 +1,47 @@
 package net.vowless.mocapfigura;
 
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.loading.FMLEnvironment;
-import net.minecraftforge.network.NetworkDirection;
-import net.minecraftforge.network.NetworkEvent;
-import net.minecraftforge.network.NetworkRegistry;
-import net.minecraftforge.network.event.EventNetworkChannel;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlerEvent;
+import net.neoforged.neoforge.network.registration.IPayloadRegistrar;
 import net.vowless.mocapfigura.network.ActorAvatarPayload;
 import net.vowless.mocapfigura.network.ActorPingPayload;
 import net.vowless.mocapfigura.network.PingPayload;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.function.BiConsumer;
-import java.util.function.Function;
-
 @Mod(MocapFigura.MOD_ID)
 public class MocapFiguraNeoForge
 {
-	private static final Map<ResourceLocation, EventNetworkChannel> CHANNELS = new HashMap<>();
-
-	public MocapFiguraNeoForge()
+	public MocapFiguraNeoForge(IEventBus modBus)
 	{
-		boolean hasFigura = FMLEnvironment.dist.isClient() && ModList.get().isLoaded("figura");
-		register(PingPayload.ID, NetworkDirection.PLAY_TO_SERVER, PingPayload::new, (payload, player) -> MocapFigura.onPing(player, payload));
-		register(ActorAvatarPayload.ID, NetworkDirection.PLAY_TO_CLIENT, ActorAvatarPayload::new, (payload, player) ->
-		{
-			if (hasFigura) { MocapFiguraNeoForgeClient.onAvatar(payload); }
-		});
-		register(ActorPingPayload.ID, NetworkDirection.PLAY_TO_CLIENT, ActorPingPayload::new, (payload, player) ->
-		{
-			if (hasFigura) { MocapFiguraNeoForgeClient.onPing(payload); }
-		});
-
-		MinecraftForge.EVENT_BUS.addListener((PlayerEvent.StartTracking event) ->
+		modBus.addListener(MocapFiguraNeoForge::registerPayloads);
+		NeoForge.EVENT_BUS.addListener((PlayerEvent.StartTracking event) ->
 		{
 			if (event.getEntity() instanceof ServerPlayer player) { MocapFigura.onStartTracking(player, event.getTarget()); }
 		});
-		if (hasFigura) { MocapFiguraNeoForgeClient.init(); }
-		MocapFigura.init((player, id) -> CHANNELS.get(id).isRemotePresent(player.connection.connection));
-	}
-
-	/** Every version is accepted, which allows joining without this mod. */
-	private static <T> void register(ResourceLocation id, NetworkDirection direction, Function<FriendlyByteBuf, T> reader, BiConsumer<T, ServerPlayer> handler)
-	{
-		EventNetworkChannel channel = NetworkRegistry.newEventChannel(id, () -> "1", (version) -> true, (version) -> true);
-		channel.addListener((NetworkEvent event) ->
+		if (FMLEnvironment.dist.isClient() && ModList.get().isLoaded("figura")) { MocapFiguraNeoForgeClient.init(); }
+		MocapFigura.init((player, payload) ->
 		{
-			NetworkEvent.Context ctx = event.getSource().get();
-			if (event.getPayload() == null || ctx.getDirection() != direction) { return; }
-			T payload = reader.apply(event.getPayload());
-			ctx.enqueueWork(() -> handler.accept(payload, ctx.getSender()));
-			ctx.setPacketHandled(true);
+			if (player.connection.isConnected(payload.id())) { PacketDistributor.PLAYER.with(player).send(payload); }
 		});
-		CHANNELS.put(id, channel);
 	}
 
-	static boolean isPresent(ResourceLocation id, net.minecraft.network.Connection connection)
+	private static void registerPayloads(RegisterPayloadHandlerEvent event)
 	{
-		return CHANNELS.get(id).isRemotePresent(connection);
+		IPayloadRegistrar registrar = event.registrar(MocapFigura.MOD_ID).versioned("1").optional(); // allows joining without this mod
+		registrar.play(PingPayload.ID, PingPayload::new, (handler) -> handler.server((payload, ctx) ->
+				ctx.workHandler().execute(() -> ctx.player().ifPresent((player) -> MocapFigura.onPing((ServerPlayer)player, payload)))));
+
+		// clients without Figura don't receive anything
+		if (FMLEnvironment.dist.isClient() && !ModList.get().isLoaded("figura")) { return; }
+		registrar.play(ActorAvatarPayload.ID, ActorAvatarPayload::new, (handler) -> handler.client((payload, ctx) ->
+				ctx.workHandler().execute(() -> MocapFiguraNeoForgeClient.onAvatar(payload))));
+		registrar.play(ActorPingPayload.ID, ActorPingPayload::new, (handler) -> handler.client((payload, ctx) ->
+				ctx.workHandler().execute(() -> MocapFiguraNeoForgeClient.onPing(payload))));
 	}
 }

@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[47,)"
+loaderVersion="*"
 license="${license}"
 issueTrackerURL="${issue_tracker}"
 
@@ -11,30 +11,33 @@ displayURL="${homepage}"
 authors="${mod_author}"
 description='''${mod_description}'''
 
+[[mixins]]
+config="mocap_figura.mixins.json"
+
 [[dependencies.${mod_id}]]
-	modId="forge"
-	mandatory=true
+	modId="neoforge"
+	type="required"
 	versionRange="*"
 	ordering="AFTER"
 	side="BOTH"
 
 [[dependencies.${mod_id}]]
 	modId="minecraft"
-	mandatory=true
+	type="required"
 	versionRange="${version_range_neoforge}"
 	ordering="AFTER"
 	side="BOTH"
 
 [[dependencies.${mod_id}]]
 	modId="mocap"
-	mandatory=true
+	type="required"
 	versionRange="[1.5.4,)"
 	ordering="AFTER"
 	side="BOTH"
 
 [[dependencies.${mod_id}]]
 	modId="figura"
-	mandatory=false
+	type="optional"
 	versionRange="[0.1.6,)"
 	ordering="AFTER"
 	side="CLIENT"

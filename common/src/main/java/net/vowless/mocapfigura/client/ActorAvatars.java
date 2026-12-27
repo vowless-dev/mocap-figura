@@ -1,10 +1,7 @@
 package net.vowless.mocapfigura.client;
 
-import io.netty.buffer.Unpooled;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.protocol.game.ServerboundCustomPayloadPacket;
 import net.vowless.mocapfigura.network.ActorAvatarPayload;
 import net.vowless.mocapfigura.network.ActorPingPayload;
 import net.vowless.mocapfigura.network.PingPayload;
@@ -18,7 +15,7 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /** Client side: loads avatars of players for actors. Only used if Figura is installed. */
 public class ActorAvatars
@@ -26,12 +23,12 @@ public class ActorAvatars
 	private static final int REMOVE_AFTER = 100;
 	private static final int MAX_WAITING_PINGS = 256;
 	private static final Map<UUID, Actor> ACTORS = new ConcurrentHashMap<>();
-	private static BooleanSupplier canSendPings = () -> false;
+	private static Consumer<PingPayload> pingSender = (payload) -> {};
 
-	/** @param canSendPingsSupplier checks if the server knows the packet with pings */
-	public static void init(BooleanSupplier canSendPingsSupplier)
+	/** @param payloadSender sends a ping if the server knows the packet */
+	public static void init(Consumer<PingPayload> payloadSender)
 	{
-		canSendPings = canSendPingsSupplier;
+		pingSender = payloadSender;
 	}
 
 	public static @Nullable UUID getPlayer(UUID actorId)
@@ -64,11 +61,8 @@ public class ActorAvatars
 	/** Called when the avatar of this player sends a ping. The backend of Figura doesn't tell the server about it. */
 	public static void sendPing(int id, byte[] data)
 	{
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft.getConnection() == null || data.length > PingPayload.MAX_LENGTH || !canSendPings.getAsBoolean()) { return; }
-		FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-		new PingPayload(id, data).write(buf);
-		minecraft.getConnection().send(new ServerboundCustomPayloadPacket(PingPayload.ID, buf));
+		if (Minecraft.getInstance().getConnection() == null || data.length > PingPayload.MAX_LENGTH) { return; }
+		pingSender.accept(new PingPayload(id, data));
 	}
 
 	public static void tick(Minecraft minecraft)

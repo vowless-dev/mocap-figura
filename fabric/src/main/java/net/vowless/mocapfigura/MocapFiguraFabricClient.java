@@ -3,7 +3,9 @@ package net.vowless.mocapfigura;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.network.FriendlyByteBuf;
 import net.vowless.mocapfigura.client.ActorAvatars;
 import net.vowless.mocapfigura.network.ActorAvatarPayload;
 import net.vowless.mocapfigura.network.ActorPingPayload;
@@ -26,6 +28,12 @@ public class MocapFiguraFabricClient implements ClientModInitializer
 			minecraft.execute(() -> ActorAvatars.onPing(payload));
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(ActorAvatars::tick);
-		ActorAvatars.init(() -> ClientPlayNetworking.canSend(PingPayload.ID));
+		ActorAvatars.init((payload) ->
+		{
+			if (!ClientPlayNetworking.canSend(PingPayload.ID)) { return; }
+			FriendlyByteBuf buf = PacketByteBufs.create();
+			payload.write(buf);
+			ClientPlayNetworking.send(PingPayload.ID, buf);
+		});
 	}
 }

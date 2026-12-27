@@ -38,6 +38,11 @@ public class ClientGameTestContext
 		}
 	}
 
+	public long getTicks()
+	{
+		synchronized (TICK_LOCK) { return ticks; }
+	}
+
 	static <T> T join(CompletableFuture<T> future)
 	{
 		try { return future.join(); }
